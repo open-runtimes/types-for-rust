@@ -781,8 +781,10 @@ mod tests {
         }
         logger.revert_native_logs();
 
-        let logs = logger.logs.lock().unwrap();
-        let log_messages: Vec<String> = logs
+        let log_messages: Vec<String> = logger
+            .logs
+            .lock()
+            .unwrap()
             .iter()
             .map(|l| l.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string())
             .collect();
@@ -790,6 +792,17 @@ mod tests {
         assert!(log_messages.iter().any(|m| m.contains("Native logs detected. Use context.log() or context.error() for better experience.")));
         assert!(log_messages.iter().any(|m| m == "Native log"));
         assert!(log_messages.iter().any(|m| m == "Native error"));
+
+        let directory = std::env::temp_dir().join(format!("open-runtimes-logs-{}", std::process::id()));
+        std::env::set_var("OPEN_RUNTIMES_LOGS_DIRECTORY", &directory);
+        logger.end();
+        std::env::remove_var("OPEN_RUNTIMES_LOGS_DIRECTORY");
+
+        let logs = std::fs::read_to_string(directory.join("test_logs.log")).unwrap();
+        let errors = std::fs::read_to_string(directory.join("test_errors.log")).unwrap();
+        std::fs::remove_dir_all(&directory).unwrap();
+        assert!(logs.contains("\"Native log\""));
+        assert!(errors.contains("\"Native error\""));
     }
 
     #[test]
