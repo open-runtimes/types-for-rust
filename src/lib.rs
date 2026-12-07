@@ -681,8 +681,25 @@ impl Logger {
             return;
         }
 
-        let logs_dir = "/mnt/logs";
-        if let Err(_) = create_dir_all(logs_dir) {
+        let logs_dir = std::env::var("OPEN_RUNTIMES_LOGS_DIRECTORY")
+            .unwrap_or_else(|_| "/mnt/logs".to_string());
+
+        // An empty directory disables log files; logs then only reach stdout/stderr
+        if logs_dir.is_empty() {
+            if let Ok(logs) = self.logs.lock() {
+                for log in logs.iter() {
+                    let message = log.get("message").and_then(|v| v.as_str()).unwrap_or("");
+                    if log.get("type").and_then(|v| v.as_str()) == Some("error") {
+                        eprintln!("{}", message);
+                    } else {
+                        println!("{}", message);
+                    }
+                }
+            }
+            return;
+        }
+
+        if let Err(_) = create_dir_all(&logs_dir) {
             eprintln!("Failed to create logs directory");
             return;
         }
